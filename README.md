@@ -1,4 +1,4 @@
-# xled — sed and awk for tabular data
+# xled: sed and awk for tabular data
 
 xled brings the muscle memory of `sed` and `awk` to CSV and DSV files. It borrows awk's field model, sed's `s///` substitution, and ed's live in-memory buffer, and points all three at Excel-style ranges: a column by letter or name, a row span, a rectangle, a regex-selected set of cells. You address part of the table, you give it a command, and it shows you the result before anything is written.
 
@@ -16,11 +16,11 @@ xled '[total] = round(num([price]) * 1.0825, 2)' products.csv
 
 Spreadsheets that arrive as CSV are full of small, repetitive damage: a dollar sign glued to every number, a leading apostrophe, inconsistent casing, a column that should be split, a header buried under three title rows. The reach for these is usually a throwaway pandas script or a fragile `awk -F,` one-liner that mishandles the first quoted comma. xled is the tool in between: faithful CSV parsing, two-dimensional addressing that matches how you already think about a sheet, and a transform vocabulary small enough to keep in your head.
 
-It is deliberately not a query engine. xled rewrites cells and reshapes nothing — it never adds or removes rows behind your back, never reorders columns, never coerces a value you didn't ask it to. Group, aggregate, and multi-predicate query belong to [xql](https://github.com/excelano/xql), and a join, which needs a second table, to a full SQL engine; xled hands those off rather than growing into them.
+It is deliberately not a query engine. xled rewrites cells and reshapes nothing: it never adds or removes rows behind your back, never reorders columns, never coerces a value you didn't ask it to. Group, aggregate, and multi-predicate query belong to [xql](https://github.com/excelano/xql), and a join, which needs a second table, to a full SQL engine; xled hands those off rather than growing into them.
 
 ## Install
 
-Every install line below ends with `xled --install-skill`. That installs the [Claude Code skill](#use-it-from-claude-code) alongside the binary. Drop it if you do not use Claude Code — the CLI itself does not need it.
+Every install line below ends with `xled --install-skill`. That installs the [Claude Code skill](#use-it-from-claude-code) alongside the binary. Drop it if you do not use Claude Code; the CLI itself does not need it.
 
 ### Debian and Ubuntu
 
@@ -76,7 +76,7 @@ xled --install-skill
 
 That writes `~/.claude/skills/xled/` and stamps in the skill's revision, which `xled -V` also prints, so a later run reports whether the skill has fallen behind the binary rather than leaving you to notice. It is safe to re-run: an unchanged skill reports `already current` and nothing is written. `xled --uninstall-skill` removes it. Restart Claude Code afterwards, since skills are discovered at session start.
 
-The skill is compiled into the binary, so this works the same however you installed xled — apt, cargo, or a build from source.
+The skill is compiled into the binary, so this works the same however you installed xled: apt, cargo, or a build from source.
 
 ## Running it
 
@@ -149,7 +149,7 @@ Query, aggregate, group, and sort are out of scope; that is [xql](https://github
 
 ## Implementation
 
-xled is a hand-written recursive-descent parser over a stringly-typed buffer (`Vec<Vec<String>>` with a promotable header overlay), feeding a resolver that turns any address into a set of `(row, column)` coordinates, and an executor that applies each command under its scope contract. The `csv` crate handles the genuinely hard parsing — embedded commas, escaped quotes, embedded newlines — and rows a script does not change are written back byte-for-byte, line endings and quoting included, so leading zeros and quoted fields survive untouched. The `regex` crate powers selection and the `s///` engine, whose sed-faithful replacement dialect (backreferences, `&`, and case-folding) is implemented directly over its captures.
+xled is a hand-written recursive-descent parser over a stringly-typed buffer (`Vec<Vec<String>>` with a promotable header overlay), feeding a resolver that turns any address into a set of `(row, column)` coordinates, and an executor that applies each command under its scope contract. The `csv` crate handles the genuinely hard parsing (embedded commas, escaped quotes, embedded newlines), and rows a script does not change are written back byte-for-byte, line endings and quoting included, so leading zeros and quoted fields survive untouched. The `regex` crate powers selection and the `s///` engine, whose sed-faithful replacement dialect (backreferences, `&`, and case-folding) is implemented directly over its captures.
 
 ## License
 

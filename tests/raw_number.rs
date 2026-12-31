@@ -183,3 +183,38 @@ fn count_has_no_effect_on_a_mutation_but_does_not_fail() {
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("had no effect"), "says so on stderr: {err:?}");
 }
+
+#[test]
+fn an_address_that_matches_nothing_prints_nothing() {
+    for args in [
+        &["/nomatch/"][..],
+        &["/nomatch/ show"],
+        &["99"],
+        &["--no-header", "/nomatch/"],
+        &["--raw", "/nomatch/"],
+        &["--number", "/nomatch/"],
+        &["--raw", "--number", "/nomatch/"],
+    ] {
+        let out = run(args, CSV);
+        assert!(out.status.success(), "{args:?}");
+        assert_eq!(stdout(&out), "", "{args:?}");
+    }
+}
+
+#[test]
+fn a_blank_cell_that_matches_still_prints_its_line() {
+    let out = run(&["--raw", "A1"], "id\n\"\"\n");
+    assert_eq!(stdout(&out), "\n");
+}
+
+#[test]
+fn a_miss_leaves_the_other_inspects_in_a_script_alone() {
+    let out = run(&["/nomatch/\n[id] 2"], CSV);
+    assert_eq!(stdout(&out), "id\n002\n");
+}
+
+#[test]
+fn count_of_no_match_is_zero() {
+    let out = run(&["--count", "/nomatch/"], CSV);
+    assert_eq!(stdout(&out), "0\n");
+}

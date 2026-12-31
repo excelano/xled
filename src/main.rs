@@ -16,7 +16,7 @@ use std::fs;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::exit;
 use xled::report::{self, Before, Summary};
-use xled::{exec, io as xio, model::Buffer, parser};
+use xled::{exec, io as xio, model::Buffer, parser, Statement};
 
 /// The exit-code contract, stated so a caller can branch on it without experimenting.
 /// An address that matches nothing is a 0: the command was right and the data had no such
@@ -265,7 +265,7 @@ fn render(
     for n in &out.notices {
         eprintln!("{n}");
     }
-    if out.output.is_empty() {
+    if program.iter().all(Statement::is_mutating) {
         if opts.raw || opts.number || opts.count {
             eprintln!(
                 "note: --raw/--number/--count report on inspect output (a bare address or \
@@ -292,7 +292,7 @@ fn render(
             );
         }
         Ok(Rendered {
-            text: format!("{}\n", out.output.join("\n")),
+            text: out.output.iter().map(|o| format!("{o}\n")).collect(),
             is_query: true,
             summary: None,
             diff: None,

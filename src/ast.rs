@@ -121,3 +121,23 @@ pub struct Statement {
     pub reference: Option<Reference>,
     pub command: Option<Command>,
 }
+
+impl Statement {
+    /// Whether this edits the table rather than inspecting it. An inspect that matched
+    /// nothing has no output, so the output cannot answer this.
+    pub fn is_mutating(&self) -> bool {
+        matches!(
+            self.command,
+            Some(
+                Command::Subst { .. }
+                    | Command::Assign(_)
+                    | Command::Del
+                    | Command::Crop
+                    | Command::Header
+                    | Command::Rename(_)
+                    | Command::Fill
+                    | Command::DropBlanks(_)
+            )
+        )
+    }
+}

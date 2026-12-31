@@ -7,7 +7,7 @@
 //! a half-edited buffer, and the pre-image becomes the undo snapshot. Nothing reaches
 //! disk until an explicit `save` (the deliberate-save trust requirement, rule 9).
 
-use crate::ast::{Command, Statement};
+use crate::ast::Statement;
 use crate::errors::{Result, XledError};
 use crate::exec::{self, Outcome};
 use crate::io;
@@ -34,7 +34,7 @@ impl Session {
     /// Apply a program. A mutating program is run on a clone and swapped in only on success,
     /// pushing the pre-image onto the undo stack. Inspect-only programs touch nothing.
     pub fn run(&mut self, program: &[Statement]) -> Result<Outcome> {
-        if !program.iter().any(is_mutating) {
+        if !program.iter().any(Statement::is_mutating) {
             return exec::run(&mut self.buf, program);
         }
         let mut working = self.buf.clone();
@@ -59,7 +59,7 @@ impl Session {
         let before = Before::of(&working);
         let out = exec::run(&mut working, program)?;
         let changed = report::diff_lines(&working);
-        let body = if !out.output.is_empty() {
+        let body = if !program.iter().all(Statement::is_mutating) {
             out.output.join("\n")
         } else if changed.is_empty() {
             io::serialize(&working)
@@ -104,21 +104,4 @@ impl Session {
         }
         Ok(target)
     }
-}
-
-/// A statement mutates the buffer unless its command is inspect-only (`show`/`describe`/none).
-fn is_mutating(st: &Statement) -> bool {
-    matches!(
-        st.command,
-        Some(
-            Command::Subst { .. }
-                | Command::Assign(_)
-                | Command::Del
-                | Command::Crop
-                | Command::Header
-                | Command::Rename(_)
-                | Command::Fill
-                | Command::DropBlanks(_)
-        )
-    )
 }

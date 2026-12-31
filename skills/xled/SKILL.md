@@ -83,7 +83,8 @@ in `round(…, 2)`; `round` still writes `12.5`, so when the output must read `1
 **Dates.** A bare `date([col])` reads ISO only; a non-ISO value halts and names the
 layouts that would read it. Spell the layout out: `date([col], "DD/MM/YYYY")`.
 
-**An address that matches nothing still succeeds.** Under `-i` the run exits 0 and
+**An address that matches nothing still succeeds.** An inspect prints nothing, not even
+a header, and exits 0; `--count` prints `0`. Under `-i` the run exits 0 and
 rewrites the file. The stderr line is how you tell: `wrote f.csv — 12 cells changed in
 [price]` against `f.csv rewritten unchanged — the address matched no cells`. On
 `unchanged`, check the header spelling before deciding the data was already clean.

@@ -45,8 +45,8 @@ pub fn run(buf: &mut Buffer, program: &[Statement]) -> Result<Outcome> {
     run_with(buf, program, RenderOpts::default())
 }
 
-/// Run a program, collecting the text output of every `show` (mutating commands return none)
-/// and any advisory notices raised along the way. `opts` govern how inspect output is rendered.
+/// Run a program, collecting the text output of every `show` (mutating commands return none,
+/// nor does a `show` whose address matched nothing) and any advisory notices raised along the way. `opts` govern how inspect output is rendered.
 pub fn run_with(buf: &mut Buffer, program: &[Statement], opts: RenderOpts) -> Result<Outcome> {
     let mut output = Vec::new();
     let mut notices = Vec::new();
@@ -76,7 +76,10 @@ fn run_statement(
         None => resolver::full_table(buf),
     };
     match &st.command {
-        None | Some(Command::Show) => Ok(Some(render(buf, &scope, opts))),
+        None | Some(Command::Show) => {
+            let has_answer = opts.count || !scope.is_empty();
+            Ok(has_answer.then(|| render(buf, &scope, opts)))
+        }
         Some(Command::Subst {
             re,
             rep,

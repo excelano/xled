@@ -103,3 +103,8 @@ fn oneshot_matches_repl_sequence() {
     };
     assert_eq!(batch, stepwise);
 }
+
+#[test]
+fn preview_of_an_inspect_that_matches_nothing_is_empty() {
+    assert_eq!(session().preview(&prog("/nomatch/")).unwrap(), "");
+}

@@ -28,7 +28,8 @@ xled [FLAGS] FILE                  # REPL (script omitted, stdin is a terminal)
 
 **Exit codes.** `0` success, including a script that matched nothing or skipped a
 cast — a well-formed command over data that had no such row is an answer, not a
-failure, the same reading sed gives `/nomatch/s///`. `1` bad input: an unreadable
+failure, the same reading sed gives `/nomatch/s///`. An inspect that matched
+nothing prints nothing, not even a header. `1` bad input: an unreadable
 file, a parse error in the data, or a refused request. `2` bad invocation: an
 unknown flag, a missing argument, or contradictory options.
 

@@ -8,16 +8,15 @@
 //!   … | xled '<script>'        one-shot over stdin (data piped in)
 //!   xled file.csv              open the REPL on a file (when stdin is a terminal)
 
+mod repl;
 mod skill;
 
 use clap::Parser as ClapParser;
-use rustyline::error::ReadlineError;
-use rustyline::DefaultEditor;
 use std::fs;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::exit;
 use xled::report::{self, Before, Summary};
-use xled::{exec, io as xio, model::Buffer, parser, session::Session};
+use xled::{exec, io as xio, model::Buffer, parser};
 
 /// The exit-code contract, stated so a caller can branch on it without experimenting.
 /// An address that matches nothing is a 0: the command was right and the data had no such
@@ -186,7 +185,7 @@ fn real_main(cli: Cli) -> xled::Result<()> {
                     exit(2);
                 }
                 let buf = xio::read_file(&arg, delim, has_header)?;
-                repl(buf, Some(arg))
+                repl::run(buf, Some(arg))
             } else {
                 let buf = read_stdin(delim, has_header)?;
                 emit(render(buf, &arg, opts, cli.diff)?, in_place, None)
@@ -362,96 +361,4 @@ fn write_stdout(s: &str) -> xled::Result<()> {
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => exit(0),
         Err(e) => Err(xled::XledError::Io(e.to_string())),
     }
-}
-
-/// The REPL: a live buffer edited in place, saved deliberately. Word commands —
-/// `preview <cmd>`, `undo`, `write [path]`, `help`, `quit` — sit alongside ordinary
-/// `address command` lines. Nothing is written to disk until `write`.
-fn repl(buf: Buffer, source: Option<String>) -> xled::Result<()> {
-    let mut sess = Session::new(buf, source);
-    let mut rl = DefaultEditor::new().map_err(|e| xled::XledError::Io(e.to_string()))?;
-
-    loop {
-        match rl.readline("xled> ") {
-            Ok(line) => {
-                let t = line.trim();
-                if t.is_empty() {
-                    continue;
-                }
-                let _ = rl.add_history_entry(t);
-                let (word, rest) = split_word(t);
-                match word {
-                    "quit" | "q" => {
-                        if sess.dirty {
-                            eprintln!("unsaved changes — `write` to save, or `quit!` to discard");
-                        } else {
-                            break;
-                        }
-                    }
-                    "quit!" | "q!" => break,
-                    "help" => print_help(),
-                    "undo" => {
-                        if sess.undo() {
-                            println!("reverted last change");
-                        } else {
-                            println!("nothing to undo");
-                        }
-                    }
-                    "write" => {
-                        let path = if rest.is_empty() { None } else { Some(rest) };
-                        match sess.save(path) {
-                            Ok(p) => println!("wrote {} rows to {p}", sess.buf.nrows()),
-                            Err(e) => eprintln!("{e}"),
-                        }
-                    }
-                    "preview" => match parser::parse_program(rest).and_then(|p| sess.preview(&p)) {
-                        Ok(out) => println!("{out}"),
-                        Err(e) => eprintln!("{e}"),
-                    },
-                    _ => match parser::parse_program(t).and_then(|p| sess.run(&p)) {
-                        Ok(out) => {
-                            for o in out.output {
-                                println!("{o}");
-                            }
-                            for n in out.notices {
-                                eprintln!("{n}");
-                            }
-                        }
-                        Err(e) => eprintln!("{e}"),
-                    },
-                }
-            }
-            Err(ReadlineError::Interrupted) | Err(ReadlineError::Eof) => {
-                if sess.dirty {
-                    eprintln!("unsaved changes — `write` to save, or `quit!` to discard");
-                }
-                break;
-            }
-            Err(e) => return Err(xled::XledError::Io(e.to_string())),
-        }
-    }
-    Ok(())
-}
-
-/// Split a line into its first word and the remainder (trimmed).
-fn split_word(line: &str) -> (&str, &str) {
-    match line.split_once(char::is_whitespace) {
-        Some((w, rest)) => (w, rest.trim()),
-        None => (line, ""),
-    }
-}
-
-fn print_help() {
-    println!(
-        "xled — sed and awk for tabular data\n\
-         \n\
-         address command   edit:    [price] s/\\$//g · /active/i [status] = \"done\" · 3 del\n\
-         address           inspect: [price] · 2:4 · B2:C3 · /tools/\n\
-         \n\
-         preview <cmd>      show what a command would do, without committing\n\
-         undo               revert the last change\n\
-         write [path]       save the buffer (to the source file, or a given path)\n\
-         help               this text\n\
-         quit / quit!       exit (quit! discards unsaved changes)"
-    );
 }

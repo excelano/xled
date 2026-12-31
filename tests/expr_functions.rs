@@ -366,3 +366,88 @@ fn round_never_gives_negative_zero_or_float_noise_on_large_values() {
     let b = run("a\n-0.001\n1e21\n", "[r] = round(num([a]), 2)");
     assert_eq!(column(&b, "r"), ["0", "1000000000000000000000"]);
 }
+
+// --- arithmetic ----------------------------------------------------------
+
+#[test]
+fn addition_and_subtraction_associate_left() {
+    let b = run(NUMS, "[out] = num([a]) - num([b]) + 1");
+    assert_eq!(b.cell(0, 2), "-7");
+    assert_eq!(b.cell(1, 2), "8");
+    assert_eq!(b.cell(2, 2), "1.5");
+}
+
+#[test]
+fn division_by_zero_skips_the_row_and_says_so() {
+    let b = run(NUMS, "[out] = num([a]) / num([b])");
+    assert_eq!(b.cell(0, 2), "-0.6");
+    assert_eq!(b.cell(1, 2), "");
+    assert_eq!(b.cell(2, 2), "1.25");
+    let n = notices(NUMS, "[out] = num([a]) / num([b])");
+    assert_eq!(n.len(), 1, "{n:?}");
+    assert!(n[0].contains("1 cell(s) skipped"), "{n:?}");
+}
+
+// --- slicing -------------------------------------------------------------
+
+#[test]
+fn right_counts_characters_not_bytes() {
+    let b = run(NAMES, "[out] = right([name], 2)");
+    assert_eq!(b.cell(1, 2), "fé");
+}
+
+#[test]
+fn right_longer_than_the_text_returns_all_of_it() {
+    let b = run(NAMES, "[out] = right([name], 99)");
+    assert_eq!(b.cell(1, 2), "café");
+}
+
+#[test]
+fn mid_starts_at_one_and_stops_at_the_end() {
+    assert_eq!(run(NAMES, "[out] = mid([name], 1, 2)").cell(1, 2), "ca");
+    assert_eq!(run(NAMES, "[out] = mid([name], 3, 99)").cell(1, 2), "fé");
+    assert_eq!(run(NAMES, "[out] = mid([name], 9, 2)").cell(1, 2), "");
+}
+
+#[test]
+fn substr_without_a_length_runs_to_the_end() {
+    assert_eq!(run(NAMES, "[out] = substr([name], 2)").cell(1, 2), "afé");
+    assert_eq!(run(NAMES, "[out] = substr([name], 2, 2)").cell(1, 2), "af");
+}
+
+#[test]
+fn substr_refuses_a_wrong_argument_count() {
+    let e = err(NAMES, "[out] = substr([name])");
+    assert!(e.contains("substr() takes 2 or 3 arguments"), "{e}");
+}
+
+// --- fallbacks -----------------------------------------------------------
+
+#[test]
+fn coalesce_takes_the_first_non_empty_value() {
+    let csv = "a,b\nx,y\n\"\",y\n\"\",\"\"\n";
+    let b = run(csv, r#"[out] = coalesce([a], [b], "none")"#);
+    assert_eq!(b.cell(0, 2), "x");
+    assert_eq!(b.cell(1, 2), "y");
+    assert_eq!(b.cell(2, 2), "none");
+}
+
+#[test]
+fn coalesce_of_nothing_but_blanks_is_blank() {
+    let b = run("a,b\n\"\",\"\"\n", "[out] = coalesce([a], [b])");
+    assert_eq!(b.cell(0, 2), "");
+}
+
+// --- bool() --------------------------------------------------------------
+
+#[test]
+fn bool_reads_true_false_and_numbers_and_skips_other_text() {
+    let csv = "v\n TRUE \nfalse\nyes\n";
+    let b = run(csv, "[out] = bool([v])");
+    assert_eq!(b.cell(0, 1), "true");
+    assert_eq!(b.cell(1, 1), "false");
+    assert_eq!(b.cell(2, 1), "");
+    let b = run(NUMS, "[out] = bool(num([b]))");
+    assert_eq!(b.cell(0, 2), "true");
+    assert_eq!(b.cell(1, 2), "false");
+}

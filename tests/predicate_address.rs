@@ -135,3 +135,41 @@ fn a_call_that_is_not_a_test_halts_rather_than_selecting_nothing() {
     assert!(e.contains("upper() produces text"), "{e}");
     assert!(e.contains("selects on true or false"), "{e}");
 }
+
+// --- delimiters inside names and strings ---------------------------------
+
+/// A one-column table whose header is `name`, quoted as CSV requires.
+fn one_column(name: &str) -> String {
+    format!("\"{}\"\nx\ny\n", name.replace('"', "\"\""))
+}
+
+#[test]
+fn a_name_holding_an_escaped_bracket_can_lead_a_comparison() {
+    assert_eq!(
+        after(
+            &one_column("notes [draft]"),
+            r#"[notes [draft]]] == "x" del"#
+        ),
+        after(&one_column("notes [draft]"), "1 del")
+    );
+}
+
+#[test]
+fn a_name_holding_a_lone_delimiter_can_lead_a_comparison() {
+    for name in ["a[b", "a(b", "a)b", "a\"b"] {
+        assert_eq!(
+            after(&one_column(name), &format!(r#"[{name}] == "x" del"#)),
+            after(&one_column(name), "1 del"),
+            "column {name:?}"
+        );
+    }
+}
+
+#[test]
+fn a_string_holding_an_escaped_quote_can_lead_a_comparison() {
+    let csv = "size\n\"5\"\" pipe\"\nx\n";
+    assert_eq!(
+        after(csv, r#""5\" pipe" == [size] del"#),
+        after(csv, "1 del")
+    );
+}

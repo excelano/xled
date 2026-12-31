@@ -738,13 +738,9 @@ impl Parser {
         while i < n {
             let c = self.chars[i];
             match c {
-                '"' => {
-                    // skip string literal
-                    i += 1;
-                    while i < n && self.chars[i] != '"' {
-                        i += 1;
-                    }
-                }
+                // Whatever a string or a name contains is text, not structure.
+                '"' => i = self.closing(i, '\\', '"'),
+                '[' => i = self.closing(i, ']', ']'),
                 '/' if depth == 0 => {
                     // skip a /regex/ body so its contents don't trip the scan
                     i += 1;
@@ -755,8 +751,8 @@ impl Parser {
                         i += 1;
                     }
                 }
-                '[' | '(' => depth += 1,
-                ']' | ')' => {
+                '(' => depth += 1,
+                ')' => {
                     if depth == 0 {
                         break;
                     }
@@ -808,6 +804,23 @@ impl Parser {
     }
 
     // --- lookahead helpers -------------------------------------------------
+
+    /// Index of the delimiter that closes the string or name opened at `open`, or the end of
+    /// the input if none does. `escape` directly before `close` makes it literal: `\"` in a
+    /// string, `]]` in a name.
+    fn closing(&self, open: usize, escape: char, close: char) -> usize {
+        let mut i = open + 1;
+        while i < self.chars.len() {
+            if self.chars[i] == escape && self.chars.get(i + 1) == Some(&close) {
+                i += 2;
+            } else if self.chars[i] == close {
+                break;
+            } else {
+                i += 1;
+            }
+        }
+        i
+    }
 
     /// True if the cursor (no skipping) sits at the start of a command.
     fn at_command_here(&self) -> bool {

@@ -638,10 +638,6 @@ fn render_csv(buf: &Buffer, scope: &CellSet, number: bool) -> String {
     text.trim_end_matches('\n').to_string()
 }
 
-/// The value-only render (issue #7): each addressed cell, in row-major order, on its own line
-/// with no header and no CSV quoting — a single-cell read is just the value. With `number`,
-/// each line is prefixed with its cell's logical 1-based row number and a tab (issue #4);
-/// cells in the same logical row share a number.
 /// `grep -c` for an address: how many rows it selected, not what is in them.
 ///
 /// Rows rather than cells, de-duplicated, because that is the question being asked — a
@@ -654,6 +650,10 @@ fn render_count(scope: &CellSet) -> String {
     rows_of(scope).len().to_string()
 }
 
+/// The value-only render (issue #7): each addressed cell, in row-major order, on its own line
+/// with no header and no CSV quoting — a single-cell read is just the value. With `number`,
+/// each line is prefixed with its cell's logical 1-based row number and a tab (issue #4);
+/// cells in the same logical row share a number.
 fn render_raw(buf: &Buffer, scope: &CellSet, number: bool) -> String {
     // A CellSet is a BTreeSet<(row, col)>, so iteration is already row-major.
     scope

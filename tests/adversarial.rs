@@ -5,9 +5,6 @@
 //! don't drive at: composition (A1), header addressing (A4), bracket/case rules (A7),
 //! ragged rows (A8), negation (A9), coordinate-named columns (A12), default scope (A13).
 //! Each case is `fixture + command → expected output (or value)`.
-//
-// Author: David M. Anderson
-// Built with AI assistance (Claude, Anthropic)
 
 use xled::{exec, io, parser, Buffer};
 
@@ -254,7 +251,10 @@ fn a_refusal_names_the_family_tool_that_does_the_job() {
     ] {
         let msg = parser::parse_program(verb).err().unwrap().to_string();
         assert!(msg.contains(tool), "{verb} should name {tool}: {msg}");
-        assert!(!msg.contains("duckdb"), "{verb} should not route to DuckDB: {msg}");
+        assert!(
+            !msg.contains("duckdb"),
+            "{verb} should not route to DuckDB: {msg}"
+        );
     }
 }
 

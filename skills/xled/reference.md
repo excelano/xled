@@ -199,6 +199,7 @@ break value-in/value-out). Use the `--number` flag to emit logical row numbers.
 | `help` | command help |
 | `quit` / `q` | exit; warns on unsaved changes |
 | `quit!` / `q!` | exit, discarding unsaved changes |
+| Ctrl-C / Ctrl-D | exit; with unsaved changes, warns first and exits on a second press |
 
 ## Input encoding
 

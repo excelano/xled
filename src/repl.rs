@@ -9,8 +9,6 @@ use rustyline::error::ReadlineError;
 use rustyline::DefaultEditor;
 use xled::{model::Buffer, parser, session::Session, XledError};
 
-const UNSAVED: &str = "unsaved changes — `write` to save, or `quit!` to discard";
-
 /// Whether the loop reads another line.
 #[derive(Debug, PartialEq)]
 enum Next {
@@ -22,9 +20,11 @@ pub fn run(buf: Buffer, source: Option<String>) -> xled::Result<()> {
     let mut sess = Session::new(buf, source);
     let mut rl = DefaultEditor::new().map_err(|e| XledError::Io(e.to_string()))?;
 
+    let mut warned = false;
     loop {
         match rl.readline("xled> ") {
             Ok(line) => {
+                warned = false;
                 let line = line.trim();
                 if line.is_empty() {
                     continue;
@@ -35,15 +35,25 @@ pub fn run(buf: Buffer, source: Option<String>) -> xled::Result<()> {
                 }
             }
             Err(ReadlineError::Interrupted) | Err(ReadlineError::Eof) => {
-                if sess.dirty {
-                    eprintln!("{UNSAVED}");
+                if interrupt(&sess, &mut warned) == Next::Quit {
+                    break;
                 }
-                break;
             }
             Err(e) => return Err(XledError::Io(e.to_string())),
         }
     }
     Ok(())
+}
+
+/// Answer Ctrl-C or Ctrl-D. Unsaved changes hold the session open once; a second press with
+/// no line entered in between discards them.
+fn interrupt(sess: &Session, warned: &mut bool) -> Next {
+    if !sess.dirty || *warned {
+        return Next::Quit;
+    }
+    eprintln!("unsaved changes — `write` to save, or press again to discard");
+    *warned = true;
+    Next::Prompt
 }
 
 /// Carry out one trimmed, non-empty line.
@@ -54,7 +64,7 @@ fn handle(sess: &mut Session, line: &str) -> Next {
             if !sess.dirty {
                 return Next::Quit;
             }
-            eprintln!("{UNSAVED}");
+            eprintln!("unsaved changes — `write` to save, or `quit!` to discard");
         }
         "quit!" | "q!" => return Next::Quit,
         "help" => print_help(),
@@ -159,6 +169,23 @@ mod tests {
         handle(&mut sess, EDIT);
         assert_eq!(handle(&mut sess, "quit!"), Next::Quit);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), CSV);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn an_interrupt_leaves_a_clean_session_at_once() {
+        let (path, sess) = open("interrupt-clean");
+        assert_eq!(interrupt(&sess, &mut false), Next::Quit);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn unsaved_changes_take_two_interrupts_to_discard() {
+        let (path, mut sess) = open("interrupt-dirty");
+        handle(&mut sess, EDIT);
+        let mut warned = false;
+        assert_eq!(interrupt(&sess, &mut warned), Next::Prompt);
+        assert_eq!(interrupt(&sess, &mut warned), Next::Quit);
         std::fs::remove_file(path).unwrap();
     }
 
